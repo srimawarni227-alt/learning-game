@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Petualangan Kisah Nabi Muhammad</title>
+  <style>
+    :root {
+      --bg: #fff4dc;
+      --card: #fffdf7;
+      --ink: #3a2a12;
+      --muted: #7a6646;
+      --orange: #e8590c;
+      --teal: #1098ad;
+      --green: #2f9e44;
+      --red: #e03131;
+      --border: #f0cf9a;
+      --soft: #ffe8c2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font: 17px/1.5 "Trebuchet MS", system-ui, sans-serif;
+    }
+    .wrap { max-width: 600px; margin: 0 auto; padding: 14px; }
+    header {
+      border-radius: 20px;
+      padding: 14px 16px;
+      color: #fff;
+      background: linear-gradient(135deg, var(--orange), var(--teal));
+      box-shadow: 0 8px 20px rgba(121, 75, 20, .12);
+    }
+    h1 { margin: 0; font-size: 1.28rem; }
+    header p { margin: 3px 0 0; font-size: .9rem; }
+    .card {
+      margin: 12px 0;
+      padding: 14px;
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      background: var(--card);
+    }
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 12px 0 0;
+      padding: 8px 12px;
+      border-radius: 14px;
+      background: var(--soft);
+      font-weight: 800;
+    }
+    .btn, .choice {
+      width: 100%;
+      min-height: 54px;
+      margin-top: 10px;
+      border: 0;
+      border-radius: 16px;
+      background: var(--orange);
+      color: #fff;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 0 rgba(0,0,0,.18);
+    }
+    .btn:active, .choice:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.18); }
+    .btn.secondary { background: var(--teal); }
+    .btn.muted { background: #a89f8f; }
+    .muted-text { color: var(--muted); font-size: .88rem; }
+    .row { display: flex; gap: 8px; }
+    .row .btn { flex: 1; }
+    .map {
+      margin: 12px 0;
+      padding: 6px;
+      border: 3px solid var(--border);
+      border-radius: 22px;
+      background: linear-gradient(160deg, #ffe6a8, #ffc98a);
+    }
+    .map svg { display: block; width: 100%; height: auto; }
+    .node-label {
+      font-size: 14px;
+      font-weight: 800;
+      fill: var(--ink);
+      paint-order: stroke;
+      stroke: #ffe6a8;
+      stroke-width: 4px;
+      text-anchor: middle;
+    }
+    .choice {
+      min-height: 56px;
+      padding: 10px 14px;
+      border: 2px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      text-align: left;
+      box-shadow: none;
+      font-weight: 700;
+    }
+    .choice.correct { border-color: var(--green); background: #eaf8ec; }
+    .choice.wrong { border-color: var(--red); background: #fff0f0; }
+    .choice.hint { outline: 4px solid var(--teal); }
+    .slot { display: flex; align-items: flex-start; gap: 9px; }
+    .number {
+      min-width: 30px;
+      height: 30px;
+      margin-top: 12px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--orange);
+      color: #fff;
+      font-size: .9rem;
+    }
+    .slot .choice { flex: 1; }
+    .tag {
+      display: inline-block;
+      margin-bottom: 6px;
+      padding: 1px 10px;
+      border-radius: 20px;
+      background: var(--soft);
+      font-size: .8rem;
+      font-weight: 800;
+    }
+    .big { margin: 4px 0; font-size: 3rem; text-align: center; }
+    .timeline {
+      margin: 0;
+      padding-left: 18px;
+      border-left: 4px solid var(--orange);
+    }
+    .timeline li { padding: 5px 0 5px 8px; }
+    .source { color: var(--muted); font-size: .78rem; }
+    .confetti {
+      position: fixed;
+      inset: 0;
+      z-index: 9;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .confetti b {
+      position: absolute;
+      top: -30px;
+      font-size: 1.6rem;
+      animation: fall 1.4s ease-in forwards;
+    }
+    @keyframes fall { to { transform: translateY(110vh) rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      .confetti { display: none; }
+      * { scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <h1>🧭 Petualangan Kisah Nabi</h1>
+      <p>Susun peristiwa dan jawab pertanyaan singkat</p>
+    </header>
+    <div id="view"></div>
+    <p class="source">
+      Game ini menggunakan ringkasan kronologi karya sirah <i>Al-Raḥīq Al-Makhtūm</i>
+      dalam dokumen yang diberikan. Angka tahun sengaja tidak ditampilkan.
+      Cocokkan kembali materi dengan guru PAI.
+    </p>
+  </main>
+
+  <script>
+    const levels = [
+      {
+        title: "Enam Fase Dakwah",
+        intro: "Urutkan enam fase besar dalam kehidupan Nabi.",
+        events: [
+          "Kelahiran Nabi dan masa sebelum diutus",
+          "Fase Mekah: masa kenabian",
+          "Fase pertama perjuangan dakwah",
+          "Fase kedua: dakwah terbuka",
+          "Tahun kesedihan",
+          "Fase ketiga: dakwah ke luar Mekah"
+        ]
+      },
+      {
+        title: "Mekah: Bagian 1",
+        intro: "Urutkan peristiwa di fase Mekah bagian awal.",
+        events: [
+          "Misi kenabian",
+          "Dakwah rahasia",
+          "Dakwah terbuka",
+          "Hijrah sahabat ke Habasyah",
+          "Masuk Islamnya Umar bin al-Khattab",
+          "Upaya Quraisy membujuk Nabi berhenti berdakwah"
+        ]
+      },
+      {
+        title: "Mekah: Bagian 2",
+        intro: "Urutkan kelima peristiwa lanjutan ini.",
+        events: [
+          "Sejumlah penolakan Quraisy",
+          "Boikot ekonomi",
+          "Wafatnya Abu Talib dan Khadijah",
+          "Dakwah ke Thaif",
+          "Peristiwa Isra Mi'raj"
+        ]
+      },
+      {
+        title: "Hijrah dan Madinah",
+        intro: "Urutkan peristiwa dari Mekah ke Madinah sampai wafatnya Nabi.",
+        events: [
+          "Rangkaian dan proses hijrah Nabi dan para sahabat dari Mekah ke Madinah",
+          "Tahun pertama dan kedua hijriah",
+          "Peristiwa Perang Badar",
+          "Peristiwa penting tahun kedua sampai kesebelas hingga Nabi wafat"
+        ]
+      }
+    ];
+
+    const view = document.getElementById("view");
+    const points = [[70,430],[270,335],[90,230],[260,115]];
+    let completed = [false, false, false, false];
+    let game = null;
+    let result = [null, null, null, null];
+
+    function shuffle(items) {
+      const copy = [...items];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function confetti() {
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const layer = document.createElement("div");
+      layer.className = "confetti";
+      const symbols = ["🎉","⭐","✨","🧭","🌟"];
+      layer.innerHTML = Array.from({ length: 18 }, (_, i) =>
+        `<b style="left:${Math.random()*100}%;animation-delay:${Math.random()*0.4}s">${symbols[i % symbols.length]}</b>`
+      ).join("");
+      document.body.appendChild(layer);
+      setTimeout(() => layer.remove(), 1900);
+    }
+
+    function showWelcome() {
+      view.innerHTML = `
+        <section class="card">
+          <h2>Siapa yang ingin kamu pelajari?</h2>
+          <button class="btn" id="start">🕌 Nabi Muhammad ﷺ<br><small>4 pos petualangan</small></button>
+          <p class="muted-text">Nabi lain belum tersedia karena game ini memakai kronologi khusus tentang Nabi Muhammad.</p>
+        </section>`;
+      document.getElementById("start").onclick = showMap;
+    }
+
+    function showMap() {
+      const path = "M70 430 C70 380 270 390 270 335 C270 280 90 290 90 230 C90 170 260 175 260 115";
+      const nodes = points.map((point, i) => {
+        const open = i === 0 || completed[i - 1];
+        const done = completed[i];
+        const color = done ? "#2f9e44" : open ? "#e8590c" : "#a89f8f";
+        return `
+          <g data-index="${i}" style="cursor:${open ? "pointer" : "default"}">
+            <circle cx="${point[0]}" cy="${point[1]}" r="32" fill="${color}" stroke="#fff" stroke-width="5"/>
+            <text x="${point[0]}" y="${point[1]+10}" text-anchor="middle" font-size="26" fill="#fff" font-weight="800">${done ? "⭐" : open ? i + 1 : "🔒"}</text>
+            <text x="${point[0]}" y="${point[1]+56}" class="node-label">${levels[i].title}</text>
+          </g>`;
+      }).join("");
+
+      view.innerHTML = `
+        <div class="hud"><span>🕌 Nabi Muhammad ﷺ</span><span>⭐ ${result.filter(Boolean).length}</span></div>
+        <div class="map">
+          <svg viewBox="0 0 340 520" role="img" aria-label="Peta empat pos petualangan">
+            <path d="${path}" fill="none" stroke="#a0643c" stroke-width="6" stroke-dasharray="4 12" stroke-linecap="round"/>
+            <text x="290" y="450" font-size="34">⛰️</text>
+            <text x="150" y="395" font-size="30">🐪</text>
+            <text x="30" y="300" font-size="30">🌴</text>
+            <text x="170" y="60" font-size="30">🌙</text>
+            ${nodes}
+          </svg>
+        </div>
+        <p class="muted-text" style="text-align:center">Ketuk pos yang terbuka.</p>
+        ${completed.every(Boolean) ? `<button class="btn secondary" id="timelineBtn">📜 Lihat Linimasa Lengkap</button>` : ""}
+      `;
+
+      document.querySelectorAll("[data-index]").forEach(node => {
+        node.onclick = () => {
+          const i = Number(node.dataset.index);
+          if (i === 0 || completed[i - 1]) startLevel(i);
+        };
+      });
+      const timelineBtn = document.getElementById("timelineBtn");
+      if (timelineBtn) timelineBtn.onclick = showTimeline;
+    }
+
+    function showTimeline() {
+      view.innerHTML = `
+        <section class="card">
+          <h2>📜 Linimasa Lengkap</h2>
+          ${levels.map(level => `
+            <span class="tag">${level.title}</span>
+            <ol class="timeline">${level.events.map(event => `<li>${event}</li>`).join("")}</ol>
+          `).join("")}
+          <button class="btn" id="backMap">Kembali ke peta</button>
+        </section>`;
+      document.getElementById("backMap").onclick = showMap;
+    }
+
+    function startLevel(index) {
+      const events = levels[index].events.map((text, order) => ({ text, order }));
+      game = {
+        index,
+        events,
+        pool: shuffle(events),
+        placed: [],
+        wrong: 0,
+        hints: 0,
+        hint: null,
+        solved: false,
+        message: ""
+      };
+      showOrdering();
+    }
+
+    function showOrdering() {
+      const level = levels[game.index];
+      view.innerHTML = `
+        <div class="hud"><span>📍 Pos ${game.index + 1}: ${level.title}</span><span>💡 ${game.hints}</span></div>
+        <section class="card">
+          <p>${level.intro}</p>
+          <h3>Linimasa kamu</h3>
+          ${game.placed.length ? game.placed.map((item, i) => `
+            <div class="slot">
+              <b class="number">${i + 1}</b>
+              <button class="choice placed" data-index="${i}">${item.text}</button>
+            </div>`).join("") : `<p class="muted-text">Masih kosong...</p>`}
+        </section>
+        <section class="card">
+          <h3>Kartu peristiwa</h3>
+          ${game.pool.length ? game.pool.map(item => `
+            <button class="choice pool ${game.hint === item.order ? "hint" : ""}" data-order="${item.order}">
+              ${item.text}
+            </button>`).join("") : `<p class="muted-text">Semua kartu sudah dipakai.</p>`}
+        </section>
+        <p style="font-weight:800">${game.message}</p>
+        <div class="row">
+          <button class="btn muted" id="hintBtn">💡 Petunjuk</button>
+          <button class="btn muted" id="resetBtn">🔄 Ulangi</button>
+        </div>
+        ${game.solved
+          ? `<button class="btn secondary" id="quizBtn">Lanjut ke pertanyaan ➡️</button>`
+          : `<button class="btn" id="checkBtn">✔️ Periksa</button>`}
+        <button class="btn muted" id="mapBtn">🗺️ Ke peta</button>`;
+
+      document.querySelectorAll(".pool").forEach(button => {
+        button.onclick = () => addCard(Number(button.dataset.order));
+      });
+      document.querySelectorAll(".placed").forEach(button => {
+        button.onclick = () => removeCard(Number(button.dataset.index));
+      });
+      document.getElementById("hintBtn").onclick = giveHint;
+      document.getElementById("resetBtn").onclick = resetOrdering;
+      document.getElementById("mapBtn").onclick = showMap;
+      const checkBtn = document.getElementById("checkBtn");
+      if (checkBtn) checkBtn.onclick = checkOrdering;
+      const quizBtn = document.getElementById("quizBtn");
+      if (quizBtn) quizBtn.onclick = startQuiz;
+    }
+
+    function addCard(order) {
+      if (game.solved) return;
+      const item = game.pool.find(card => card.order === order);
+      if (!item) return;
+      game.pool = game.pool.filter(card => card !== item);
+      game.placed.push(item);
+      game.hint = null;
+      game.message = "";
+      showOrdering();
+    }
+
+    function removeCard(index) {
+      if (game.solved) return;
+      const item = game.placed.splice(index, 1)[0];
+      if (item) game.pool.push(item);
+      game.hint = null;
+      game.message = "";
+      showOrdering();
+    }
+
+    function resetOrdering() {
+      if (game.solved) return;
+      game.pool = shuffle(game.events);
+      game.placed = [];
+      game.hint = null;
+      game.message = "Ayo coba lagi 💪";
+      showOrdering();
+    }
+
+    function giveHint() {
+      if (game.solved) return;
+      const mismatch = game.placed.findIndex((item, i) => item.order !== i);
+      const position = mismatch >= 0 ? mismatch : game.placed.length;
+      if (position >= game.events.length) return;
+      game.hints++;
+      if (mismatch >= 0) {
+        game.hint = null;
+        game.message = `💡 Nomor ${mismatch + 1} belum tepat. Kembalikan kartu itu lalu coba lagi.`;
+      } else {
+        game.hint = position;
+        game.message = "💡 Kartu yang bertanda biru adalah kartu berikutnya.";
+      }
+      showOrdering();
+    }
+
+    function checkOrdering() {
+      const count = game.events.length;
+      if (game.placed.length < count) {
+        game.message = "Susun semua kartu dulu ya 😊";
+        showOrdering();
+        return;
+      }
+      const correct = game.placed.filter((item, i) => item.order === i).length;
+      if (correct === count) {
+        game.solved = true;
+        game.stars = Math.max(1, 3 - game.wrong - game.hints);
+        game.message = "Urutan benar! " + "⭐".repeat(game.stars);
+        confetti();
+      } else {
+        game.wrong++;
+        game.message = `${correct} dari ${count} kartu sudah di posisi yang tepat.`;
+      }
+      showOrdering();
+    }
+
+    function buildQuestions(index) {
+      const events = levels[index].events;
+      const questions = [];
+      for (let i = 0; i < events.length; i++) {
+        if (index === 3 && i === 0) {
+          const options = shuffle([
+            "Seorang hamba hendaknya berusaha maksimal, lalu yakin pertolongan Allah dapat datang.",
+            "Cukup menunggu pertolongan Allah tanpa berusaha.",
+            "Menyerah bila bahaya terlalu besar."
+          ]);
+          questions.push({
+            text: "Hikmah dari peristiwa hijrah adalah...",
+            options,
+            correct: options.indexOf("Seorang hamba hendaknya berusaha maksimal, lalu yakin pertolongan Allah dapat datang."),
+            explanation: "Sumber menekankan usaha maksimal dan keyakinan pada pertolongan Allah."
+          });
+        } else if (i < events.length - 1) {
+          const distractors = shuffle(events.filter((_, j) => j !== i && j !== i + 1)).slice(0, 2);
+          const options = shuffle([events[i + 1], ...distractors]);
+          questions.push({
+            text: `Setelah "${events[i]}", peristiwa berikutnya adalah...`,
+            options,
+            correct: options.indexOf(events[i + 1]),
+            explanation: `Urutannya: ${events[i]} → ${events[i + 1]}.`
+          });
+        } else {
+          const distractors = shuffle(events.slice(0, -1)).slice(0, 2);
+          const options = shuffle([events[i], ...distractors]);
+          questions.push({
+            text: "Manakah peristiwa paling akhir pada pos ini?",
+            options,
+            correct: options.indexOf(events[i]),
+            explanation: `Yang paling akhir adalah ${events[i]}.`
+          });
+        }
+      }
+      return questions;
+    }
+
+    function startQuiz() {
+      game.questions = buildQuestions(game.index);
+      game.questionIndex = 0;
+      game.correctAnswers = 0;
+      game.answerLocked = false;
+      showQuestion();
+    }
+
+    function showQuestion() {
+      const question = game.questions[game.questionIndex];
+      game.answerLocked = false;
+      view.innerHTML = `
+        <div class="hud">
+          <span>📍 Pos ${game.index + 1}: ${levels[game.index].title}</span>
+          <span>❓ ${game.questionIndex + 1}/${game.questions.length}</span>
+        </div>
+        <section class="card">
+          <span class="tag">${game.questions[game.questionIndex].text.startsWith("Hikmah") ? "💎 Pertanyaan hikmah" : "🧩 Pertanyaan urutan"}</span>
+          <p><strong>${question.text}</strong></p>
+          ${question.options.map((option, i) => `<button class="choice option" data-index="${i}">${option}</button>`).join("")}
+        </section>
+        <div id="feedback"></div>`;
+      document.querySelectorAll(".option").forEach(button => {
+        button.onclick = () => answerQuestion(Number(button.dataset.index));
+      });
+    }
+
+    function answerQuestion(index) {
+      if (game.answerLocked) return;
+      game.answerLocked = true;
+      const question = game.questions[game.questionIndex];
+      const correct = index === question.correct;
+      if (correct) {
+        game.correctAnswers++;
+        confetti();
+      }
+      document.querySelectorAll(".option").forEach((button, i) => {
+        button.disabled = true;
+        if (i === question.correct) button.classList.add("correct");
+        if (i === index && !correct) button.classList.add("wrong");
+      });
+      const last = game.questionIndex === game.questions.length - 1;
+      document.getElementById("feedback").innerHTML = `
+        <section class="card">
+          <h3>${correct ? "✅ Tepat!" : "❌ Belum tepat"}</h3>
+          <p>${question.explanation}</p>
+          <button class="btn" id="nextBtn">${last ? "Selesaikan pos" : "Lanjut ➡️"}</button>
+        </section>`;
+      document.getElementById("nextBtn").onclick = () => {
+        if (last) finishLevel();
+        else {
+          game.questionIndex++;
+          showQuestion();
+        }
+      };
+    }
+
+    function finishLevel() {
+      completed[game.index] = true;
+      result[game.index] = true;
+      confetti();
+      view.innerHTML = `
+        <section class="card">
+          <div class="big">🏅</div>
+          <h2 style="text-align:center">Pos ${game.index + 1} selesai!</h2>
+          <p style="text-align:center">
+            Urutan: ${"⭐".repeat(game.stars)}<br>
+            Pertanyaan benar: ${game.correctAnswers} dari ${game.questions.length}
+          </p>
+          <button class="btn" id="backMap">Kembali ke peta</button>
+        </section>`;
+      document.getElementById("backMap").onclick = showMap;
+    }
+
+    showWelcome();
+  </script>
+</body>
+</html>
